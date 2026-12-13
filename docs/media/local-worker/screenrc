@@ -1,0 +1,16 @@
+# Two terminals in one window, for the recording: A at the top for the laptop, B at the bottom for git and GitHub.
+startup_message off
+defscrollback 0
+hardstatus off
+caption always "%t"
+caption string "%{= kw} %t "
+chdir /Users/Shared
+screen -t "Terminal A: the laptop" 0 bash --norc
+chdir /Users/Shared/bored-ci-demo-repo
+screen -t "Terminal B: git and GitHub" 1 bash --norc
+split
+resize 24
+select 0
+focus down
+select 1
+focus up

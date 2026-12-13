@@ -1,0 +1,80 @@
+name: Demo Local Worker
+
+# Runs on demand, from the Actions tab or with `gh workflow run demo-local-worker.yml --ref <branch>`, and for pull
+# requests that change demo/local-worker, such as the one that the recording in docs/media/local-worker opens. Other
+# pull requests do not start it. While it runs, `bored-ci work dblock/bored-ci` on a laptop can help it.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['demo/local-worker/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # One coordinator and one worker run the Vitest files in demo/local-worker through the public tunnel. The files take
+  # 2, 8 and 20 seconds, 120 seconds in all, so that one worker needs about two minutes and a laptop that joins
+  # with `bored-ci work` visibly shortens the run. `allow` lets its owner use the queue from outside the run, and
+  # `standby` keeps the worker until every task is done, in case the laptop goes away with a batch.
+  # The worker's command installs Vitest when the directory has none, so that a laptop needs no setup option.
+  coordinator:
+    name: Local Worker Coordinator
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            demo/local-worker/package-lock.json
+      - name: Build Actions
+        run: npm ci && npm run build
+      - name: Install Vitest
+        run: npm ci
+        working-directory: demo/local-worker
+      - name: Coordinate
+        uses: ./coordinator
+        with:
+          list: cd demo/local-worker && npm run --silent list
+          workers: 1
+          standby: 1
+          batch: 1
+          retries: 1
+          timeout: 900
+          allow: dblock
+
+  worker:
+    name: Local Worker Hosted
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            demo/local-worker/package-lock.json
+      - name: Build Actions
+        run: npm ci && npm run build
+      - name: Install Vitest
+        run: npm ci
+        working-directory: demo/local-worker
+      - name: Work
+        uses: ./worker
+        with:
+          run: cd demo/local-worker && { [ -d node_modules ] || npm ci --silent; } && npx vitest run

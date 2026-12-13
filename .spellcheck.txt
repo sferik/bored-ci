@@ -1,5 +1,6 @@
 actionlint
 ci
+CLI
 dblock
 esbuild
 inflight
@@ -10,10 +11,11 @@ Pinggy's
 Posebook
 Posebook's
 pytest
-rustdoc
 rubygems
+rustdoc
 tinybench
 TLS
 Valkey
+vhs
 Vite
 Vitest

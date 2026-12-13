@@ -14,6 +14,7 @@
 - [#131](https://github.com/dblock/bored-ci/pull/131): Made the demos run only on demand, so that they no longer hold the queue of every pull request - [@dblock](https://github.com/dblock).
 - [#133](https://github.com/dblock/bored-ci/pull/133): Added a Playwright demo, Chromium tests with uneven run times against a small app, which the `Demo Playwright` workflow runs on demand - [@dblock](https://github.com/dblock).
 - [#137](https://github.com/dblock/bored-ci/pull/137): Added --root, --keep, --checkout, --dir, --before, --setup, --teardown, --port and --timeout to bored-ci work, which keep a laptop worker's directories under a root and prepare each worker with commands such as npm ci - [@dblock](https://github.com/dblock).
+- [#138](https://github.com/dblock/bored-ci/pull/138): Added a local worker demo, Vitest files with uneven run times that the `Demo Local Worker` workflow runs for pull requests that change it, and on demand, and that a laptop can join with `bored-ci work`, with a recording of it - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.6.0 (2026/12/13)
