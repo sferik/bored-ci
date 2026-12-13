@@ -54,7 +54,7 @@ export const joinWithSsh: Join = async (published, { login, key, env, log }) => 
         login,
         service,
         cert: published.cert ?? '',
-        ...(key === undefined ? {} : { file: key }),
+        ...(key === undefined ? {} : { key }),
         env: env as NodeJS.ProcessEnv,
       }),
   });

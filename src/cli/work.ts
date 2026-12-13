@@ -80,7 +80,8 @@ Options:
   --branch <name>      Only look at the runs of this branch.
   --name <name>        The coordinator's id input, or else its name input (default bored-ci).
   --login <login>      The GitHub login to prove (default the one that the token belongs to).
-  --key <file>         The ssh-ed25519 key file to sign with, public or private (default a key from ssh-agent).
+  --key <file|name>    The ssh key to sign with: a key file, public or private, or the name or fingerprint of a key in
+                       ssh-agent (default the first key of ssh-agent). The key is ssh-ed25519 or ssh-rsa.
   --command <command>  The command that runs a batch, in place of the run input of the workflow at that commit.
   --env <NAME=value>   A variable for the command, which gets only PATH, HOME, TMPDIR and CI otherwise. Repeat it for more.
   --workers <n|auto>   How many workers to run on this machine, each in a checkout of its own, up to 64 (default 1). auto is

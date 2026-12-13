@@ -39,7 +39,7 @@
     "@playwright/test": "1.66.0",
     "@types/node": "24.19.4",
     "@vitest/coverage-v8": "5.1.2",
-    "actions-tunnel": "0.1.0",
+    "actions-tunnel": "0.2.0",
     "esbuild": "0.28.2",
     "eslint": "10.16.0",
     "eslint-plugin-markdown-links": "0.11.0",

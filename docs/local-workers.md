@@ -34,7 +34,7 @@ The workers need nothing more. Only the logins in `allow` may use the queue from
 
 ## Running It
 
-You need Node 24 or later, git, OpenSSH with an `ssh-ed25519` key listed on your GitHub account at `https://github.com/<login>.keys`, and a token that can read the repository's Actions artifacts, from `GITHUB_TOKEN` or `GH_TOKEN`, else from `gh auth login`. The token goes to GitHub's API alone, never to the tunnel.
+You need Node 24 or later, git, OpenSSH with an `ssh-ed25519` or `ssh-rsa` key listed on your GitHub account at `https://github.com/<login>.keys`, and a token that can read the repository's Actions artifacts, from `GITHUB_TOKEN` or `GH_TOKEN`, else from `gh auth login`. The token goes to GitHub's API alone, never to the tunnel.
 
 ```console
 $ npx bored-ci work owner/repo
@@ -53,25 +53,25 @@ Run the tasks of run 42 here? [y/N] y
 
 It polls every 15 seconds while it waits, and prints a line only when what it has to say changes. After a run's queue is empty, it goes back to waiting for the next run. With `--once` it exits after one run. Ctrl-C stops it: it stops taking batches, stops the one that it is running, and does not report that one, so the batch goes back to the queue when its lease ends.
 
-| Option                     | Default                             | Description                                                                                                                        |
-| -------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `--run <id>`               | the latest that qualifies           | The run to help. A run that you name is not filtered by the options below, except that a fork is always refused.                   |
-| `--branch <name>`          |                                     | Only look at the runs of this branch.                                                                                              |
-| `--name <name>`            | `bored-ci`                          | The coordinator's `id` input, or else its `name`.                                                                                  |
-| `--login <login>`          | the login of the token              | The GitHub login to prove, which the run's `allow` must list.                                                                      |
-| `--key <file>`             | a key from `ssh-agent`              | The `ssh-ed25519` key file to sign with, public or private.                                                                        |
-| `--command <command>`      | the workflow's `run` at that commit | The command that runs a batch. It wins over the workflow's.                                                                        |
-| `--env <NAME=value>`       |                                     | A variable for the command; repeat it. See [Security](#security).                                                                  |
-| `--workers <n\|auto>`      | `1`                                 | How many workers to run on this machine, up to 64. See [Several Workers](#several-workers).                                        |
-| `--lease <seconds>`        | `30`                                | How long the coordinator waits for a sign of life before it puts your batch back.                                                  |
-| `--heartbeat <seconds>`    | `10`                                | How often to sign that your machine is alive. It must be shorter than the lease.                                                   |
-| `--os <os>`                | this machine's                      | The operating system to present: `linux`, `macos`, `windows` or `any`. See [Operating System](#operating-system).                  |
-| `--author <login>`         |                                     | Also help the pull requests of this login; repeat it. See [Which Runs](#which-runs).                                               |
-| `--any-author`             |                                     | Help the pull requests of any author of the repository.                                                                            |
-| `--include-default-branch` |                                     | Also help runs on the default branch, and runs of `push` and `workflow_dispatch`.                                                  |
-| `--event <name>`           |                                     | Also help runs of this event, such as `schedule`; repeat it.                                                                       |
-| `--yes`                    |                                     | Run without asking. Without it, the command asks before the first batch of each run, and refuses when the input is not a terminal. |
-| `--once`                   |                                     | Help one run, then exit.                                                                                                           |
+| Option                     | Default                             | Description                                                                                                                                        |
+| -------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--run <id>`               | the latest that qualifies           | The run to help. A run that you name is not filtered by the options below, except that a fork is always refused.                                   |
+| `--branch <name>`          |                                     | Only look at the runs of this branch.                                                                                                              |
+| `--name <name>`            | `bored-ci`                          | The coordinator's `id` input, or else its `name`.                                                                                                  |
+| `--login <login>`          | the login of the token              | The GitHub login to prove, which the run's `allow` must list.                                                                                      |
+| `--key <file or name>`     | the first key of `ssh-agent`        | The key to sign with: a key file, public or private, or the name or fingerprint of a key in `ssh-agent`. An `ssh-rsa` key needs 2048 bits or more. |
+| `--command <command>`      | the workflow's `run` at that commit | The command that runs a batch. It wins over the workflow's.                                                                                        |
+| `--env <NAME=value>`       |                                     | A variable for the command; repeat it. See [Security](#security).                                                                                  |
+| `--workers <n\|auto>`      | `1`                                 | How many workers to run on this machine, up to 64. See [Several Workers](#several-workers).                                                        |
+| `--lease <seconds>`        | `30`                                | How long the coordinator waits for a sign of life before it puts your batch back.                                                                  |
+| `--heartbeat <seconds>`    | `10`                                | How often to sign that your machine is alive. It must be shorter than the lease.                                                                   |
+| `--os <os>`                | this machine's                      | The operating system to present: `linux`, `macos`, `windows` or `any`. See [Operating System](#operating-system).                                  |
+| `--author <login>`         |                                     | Also help the pull requests of this login; repeat it. See [Which Runs](#which-runs).                                                               |
+| `--any-author`             |                                     | Help the pull requests of any author of the repository.                                                                                            |
+| `--include-default-branch` |                                     | Also help runs on the default branch, and runs of `push` and `workflow_dispatch`.                                                                  |
+| `--event <name>`           |                                     | Also help runs of this event, such as `schedule`; repeat it.                                                                                       |
+| `--yes`                    |                                     | Run without asking. Without it, the command asks before the first batch of each run, and refuses when the input is not a terminal.                 |
+| `--once`                   |                                     | Help one run, then exit.                                                                                                                           |
 
 The command is the `run` input of the worker in the workflows at the run's commit, found by the coordinator's `--name`, with a runner's name expanded as the worker does. A worker that sets `serve` instead needs `--command`. A [custom runner](runners/custom.md) is read from that commit too. The commands run in the checkout of that commit, as `bored-ci run` does, with the batch's tasks as arguments and in `BORED_CI_TASKS`.
 

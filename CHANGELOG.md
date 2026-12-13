@@ -13,6 +13,7 @@
 - [#130](https://github.com/dblock/bored-ci/pull/130): Added --workers to bored-ci work, which contributes several optional workers from one machine - [@dblock](https://github.com/dblock).
 - [#131](https://github.com/dblock/bored-ci/pull/131): Made the demos run only on demand, so that they no longer hold the queue of every pull request - [@dblock](https://github.com/dblock).
 - [#133](https://github.com/dblock/bored-ci/pull/133): Added a Playwright demo, Chromium tests with uneven run times against a small app, which the `Demo Playwright` workflow runs on demand - [@dblock](https://github.com/dblock).
+- [#140](https://github.com/dblock/bored-ci/pull/140): Updated actions-tunnel to 0.2.0, so that `bored-ci work` signs with an `ssh-rsa` key too, takes the key of `--key` by name or fingerprint from ssh-agent, and finds the agent that the ssh configuration names with `IdentityAgent` - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.6.0 (2026/12/13)
