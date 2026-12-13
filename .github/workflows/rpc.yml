@@ -1,0 +1,87 @@
+# Measures a round trip from a worker to a coordinator and back through the
+# run's artifacts (.github/rpc/rpc.mjs). It runs on a pull request with the
+# permissions of one from a fork: none but reading the contents, no secrets
+# and no OIDC token. Only the artifacts' own runtime token is used.
+name: Artifact round trips
+on:
+  pull_request:
+    paths:
+      - .github/rpc/**
+      - .github/workflows/rpc.yml
+permissions:
+  contents: read
+env:
+  WORKERS: 20
+  CALLS: 20
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      start: ${{ steps.start.outputs.start }}
+    steps:
+      # Every job waits for this time, so that they run together.
+      - id: start
+        run: echo "start=$(( ($(date +%s) + 150) * 1000 ))" >> "$GITHUB_OUTPUT"
+  coordinator:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --prefix .github/rpc --no-save --silent @actions/artifact@6.3.1
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const rpc = await import(`${process.env.GITHUB_WORKSPACE}/.github/rpc/rpc.mjs`);
+            await rpc.serve({
+              start: Number('${{ needs.plan.outputs.start }}'),
+              expected: Number(process.env.WORKERS) * Number(process.env.CALLS),
+              deadlineMs: 10 * 60_000,
+            });
+  worker:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --prefix .github/rpc --no-save --silent @actions/artifact@6.3.1
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const rpc = await import(`${process.env.GITHUB_WORKSPACE}/.github/rpc/rpc.mjs`);
+            await rpc.call({
+              worker: '${{ matrix.worker }}',
+              start: Number('${{ needs.plan.outputs.start }}'),
+              calls: Number(process.env.CALLS),
+              pauseMs: 3000,
+            });
+  # After the round trips, so that its uploads don't slow them.
+  cap:
+    needs: [coordinator, worker]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --prefix .github/rpc --no-save --silent @actions/artifact@6.3.1
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const rpc = await import(`${process.env.GITHUB_WORKSPACE}/.github/rpc/rpc.mjs`);
+            await rpc.cap({ count: 520, concurrency: 10 });
+  check:
+    needs: [coordinator, worker, cap]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --prefix .github/rpc --no-save --silent @actions/artifact@6.3.1
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const rpc = await import(`${process.env.GITHUB_WORKSPACE}/.github/rpc/rpc.mjs`);
+            await rpc.check({ workers: Number(process.env.WORKERS), calls: Number(process.env.CALLS) });
