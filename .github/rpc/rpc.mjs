@@ -29,10 +29,23 @@ async function upload(name, content) {
   }
 }
 
+// How many downloads found no artifact for an id that the list had just given, and were tried again.
+export const notYet = { count: 0 };
+
+// The list can name an artifact a moment before it can be downloaded, so a download that finds none tries again.
 async function download(id) {
   const dir = await mkdtemp(join(tmpdir(), 'rpc-'));
   try {
-    await client.downloadArtifact(id, { path: dir });
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await client.downloadArtifact(id, { path: dir });
+        break;
+      } catch (error) {
+        if (attempt >= 10 || !String(error?.message).includes('No artifacts found')) throw error;
+        notYet.count += 1;
+        await sleep(500);
+      }
+    }
     return JSON.parse(await readFile(join(dir, 'body.json'), 'utf8'));
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -95,7 +108,15 @@ export async function serve({ start, expected, deadlineMs }) {
       await sleep(1000);
     }
   }
-  await report('coordinator', { late, answered: answered.size, expected, replies: cycle, cycles, errors });
+  await report('coordinator', {
+    late,
+    answered: answered.size,
+    expected,
+    replies: cycle,
+    cycles,
+    errors,
+    notYet: notYet.count,
+  });
 }
 
 // A worker: sends its requests one at a time, each after a pause like that of running a batch, and waits for the reply.
@@ -127,7 +148,7 @@ export async function call({ worker, start, calls, pauseMs }) {
       errors.push({ seq, error: String(error?.message ?? error).slice(0, 300) });
     }
   }
-  await report(`worker-${worker}`, { late, results, errors });
+  await report(`worker-${worker}`, { late, results, errors, notYet: notYet.count });
 }
 
 // Uploads tiny artifacts from one job until one fails or it has uploaded as many as asked, a few at once, to find
@@ -142,7 +163,8 @@ export async function cap({ count, concurrency }) {
     const rejected = settled.find((s) => s.status === 'rejected');
     if (rejected) failure = String(rejected.reason?.message ?? rejected.reason).slice(0, 300);
   }
-  await report('cap', { asked: count, uploaded, failure });
+  // Not as an artifact: the job may have no more to upload.
+  return { asked: count, uploaded, failure };
 }
 
 function percentile(values, p) {
@@ -155,7 +177,7 @@ function describe(label, values) {
 }
 
 // Reads every report, prints what it measured, and fails when a request went unanswered or a job started late.
-export async function check({ workers, calls }) {
+export async function check({ workers, calls, capped }) {
   const reports = {};
   for (const a of (await list()).filter((a) => a.name.startsWith('rpc-report-'))) {
     reports[a.name.slice('rpc-report-'.length)] = await download(a.id);
@@ -173,6 +195,10 @@ export async function check({ workers, calls }) {
   const lates = [coordinator, ...workerReports.map(([, r]) => r)].filter(Boolean).map((r) => r.late);
   console.log(`latest start after the start time: ${Math.max(...lates)}ms`);
   if (Math.max(...lates) > 0) problems.push('a job started after the start time, so the jobs did not run together');
+  const retried = [coordinator, ...workerReports.map(([, r]) => r)].filter(Boolean).map((r) => r.notYet ?? 0);
+  console.log(
+    `downloads tried again because the artifact was listed but not ready: ${retried.reduce((a, b) => a + b, 0)}`,
+  );
 
   console.log(
     describe(
@@ -250,7 +276,6 @@ export async function check({ workers, calls }) {
     if (coordinator.errors.length > 0) console.log('coordinator errors:', JSON.stringify(coordinator.errors, null, 2));
     problems.push(...coordinator.errors.map((e) => `coordinator: ${e.error}`));
   }
-  const capped = reports.cap;
   if (capped)
     console.log(
       `cap: uploaded ${capped.uploaded} of ${capped.asked} from one job${capped.failure ? `, then: ${capped.failure}` : ''}`,

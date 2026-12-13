@@ -65,14 +65,18 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # (Its result comes out as an output: once it reaches the limit, the job can upload no report.)
+    outputs:
+      result: ${{ steps.cap.outputs.result }}
     steps:
       - uses: actions/checkout@v7
       - run: npm install --prefix .github/rpc --no-save --silent @actions/artifact@6.3.1
-      - uses: actions/github-script@v8
+      - id: cap
+        uses: actions/github-script@v8
         with:
           script: |
             const rpc = await import(`${process.env.GITHUB_WORKSPACE}/.github/rpc/rpc.mjs`);
-            await rpc.cap({ count: 520, concurrency: 10 });
+            return await rpc.cap({ count: 520, concurrency: 10 });
   check:
     needs: [coordinator, worker, cap]
     if: ${{ !cancelled() }}
@@ -81,7 +85,13 @@ jobs:
       - uses: actions/checkout@v7
       - run: npm install --prefix .github/rpc --no-save --silent @actions/artifact@6.3.1
       - uses: actions/github-script@v8
+        env:
+          CAPPED: ${{ needs.cap.outputs.result }}
         with:
           script: |
             const rpc = await import(`${process.env.GITHUB_WORKSPACE}/.github/rpc/rpc.mjs`);
-            await rpc.check({ workers: Number(process.env.WORKERS), calls: Number(process.env.CALLS) });
+            await rpc.check({
+              workers: Number(process.env.WORKERS),
+              calls: Number(process.env.CALLS),
+              capped: process.env.CAPPED ? JSON.parse(process.env.CAPPED) : undefined,
+            });
